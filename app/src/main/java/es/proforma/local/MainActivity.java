@@ -6,6 +6,7 @@ import android.content.ClipData;
 import android.content.pm.ResolveInfo;
 import android.database.Cursor;
 import android.provider.ContactsContract.Contacts;
+import android.provider.ContactsContract.CommonDataKinds.Phone;
 import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -20,7 +21,7 @@ import java.io.*;
 public class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> picker;
-    private static final int EXPORT = 1, LOGO = 2, CONTACT = 3;
+    private static final int EXPORT = 1, LOGO = 2, CONTACT = 3, PHONE = 4;
     private String savingId;
 
     @Override public void onCreate(Bundle state) {
@@ -95,10 +96,14 @@ public class MainActivity extends Activity {
     }
 
     private class PdfBridge {
-        @JavascriptInterface public void pickContact() {
+        @JavascriptInterface public void pickContact(boolean withPhone) {
             runOnUiThread(() -> {
                 try {
-                    startActivityForResult(new Intent(Intent.ACTION_PICK, Contacts.CONTENT_URI), CONTACT);
+                    // Request one specific number. The picker handles contacts with multiple numbers.
+                    Intent pick = new Intent(Intent.ACTION_PICK);
+                    if (withPhone) pick.setType(Phone.CONTENT_TYPE);
+                    else pick.setData(Contacts.CONTENT_URI);
+                    startActivityForResult(pick, withPhone ? PHONE : CONTACT);
                 } catch (RuntimeException e) { fail("contact"); }
             });
         }
@@ -170,13 +175,21 @@ public class MainActivity extends Activity {
             .putExtra(Intent.EXTRA_INITIAL_INTENTS, available.toArray(new Intent[0])));
     }
 
-    private void importName(Uri uri) {
+    private void importContact(Uri uri, boolean withPhone) {
         if (!"content".equals(uri.getScheme())) { fail("contact"); return; }
-        try (Cursor cursor = getContentResolver().query(uri, new String[]{Contacts.DISPLAY_NAME}, null, null, null)) {
+        String[] columns = withPhone ? new String[]{Phone.DISPLAY_NAME, Phone.NUMBER}
+                                     : new String[]{Contacts.DISPLAY_NAME};
+        try (Cursor cursor = getContentResolver().query(uri, columns, null, null, null)) {
             if (cursor != null && cursor.moveToFirst()) {
                 String name = cursor.getString(0);
+                String number = withPhone ? cursor.getString(1) : null;
+                if (withPhone && (number == null || number.trim().isEmpty() || cursor.getCount() != 1)) {
+                    fail("contact");
+                    return;
+                }
                 if (name != null && !name.trim().isEmpty()) {
-                    web.evaluateJavascript("onContact(" + JSONObject.quote(name) + ")", null);
+                    String phoneArg = withPhone ? JSONObject.quote(number) : "null";
+                    web.evaluateJavascript("onContact(" + JSONObject.quote(name) + "," + phoneArg + ")", null);
                     return;
                 }
             }
@@ -191,7 +204,9 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
-        if (request == CONTACT && uri != null) importName(uri);
+        if ((request == CONTACT || request == PHONE) && uri != null) {
+            importContact(uri, request == PHONE);
+        }
         if (request == LOGO && picker != null) {
             picker.onReceiveValue(uri != null && "content".equals(uri.getScheme()) ? new Uri[]{uri} : null);
             picker = null;

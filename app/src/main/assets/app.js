@@ -123,7 +123,11 @@ function contactForm(){
  ${own?`${c.logo?`<img src="${c.logo}" alt="Logo">${btn('clearLogo',t('Quitar logo','Remove logo'),'danger')}`:''}
  <label class="file">${t('Elegir logotipo','Choose logo')}<input type="file" accept="image/*"></label>`:
  field('code',t('Código de cliente','Client code'),c.code,'text',16)}
- ${!own&&window.Android?btn('pickContact',t('Elegir de contactos','Choose from contacts'),'soft','users'):''}
+ ${!own&&window.Android?`
+ <h2>${t('Importar de contactos','Import from contacts')}</h2>
+ ${btn('pickContact',t('Nombre y teléfono','Name and phone'),'soft','users')}
+ <p>${t('Si hay varios números, elige el que quieras guardar.','If there are several numbers, choose the one to save.')}</p>
+ ${btn('pickName',t('Solo el nombre','Name only'))}`:''}
  ${field('name',t('Nombre o empresa *','Name or company *'),c.name,'text',65)}
  ${field('tax',t('NIF / CIF','Tax ID'),c.tax,'text',30)}
  ${field('address',t('Dirección, código postal y ciudad','Address, postcode and city'),c.address,'area',140)}
@@ -161,14 +165,18 @@ function snapshot(){
  return record;
 }
 let preview=null;
-function onContact(name){
+function onContact(name,number){
  if(page!=='contact')return;
  editing.name=Array.from(name.trim()).slice(0,65).join('');
  $('[data-key="name"]').value=editing.name;
+ if(number?.trim()){
+  editing.phone=number.trim();
+  $('[data-key="phone"]').value=editing.phone;
+ }
 }
 function onNativeError(action){
  const messages={
-  contact:t('No se pudo leer el contacto. Escribe el nombre.','Could not read the contact. Enter the name manually.'),
+  contact:t('No se pudo leer el contacto. Introduce los datos manualmente.','Could not read the contact. Enter the details manually.'),
   whatsapp:t('WhatsApp no disponible. Prueba «Compartir».','WhatsApp unavailable. Try Share.'),
   email:t('No se encontró una app de correo. Prueba «Compartir».','No email app found. Try Share.'),
   share:t('No se puede compartir. Guarda el PDF.','Cannot share. Save the PDF instead.'),
@@ -309,7 +317,8 @@ document.addEventListener('click',e=>{
   origin=page;
   editing=action==='edit'?{...db.clients[index]}:{code:String(Date.now()).slice(-6)};
   navigate('contact');break;
- case 'pickContact':Android.pickContact();break;
+ case 'pickContact':Android.pickContact(true);break;
+ case 'pickName':Android.pickContact(false);break;
  case 'cancel':goBack();break;
  case 'clearLogo':delete editing.logo;render();break;
  case 'save':

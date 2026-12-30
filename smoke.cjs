@@ -77,7 +77,11 @@ const path = require('node:path');
  await p.evaluate(()=>{
   window.actions=[];
   window.Android={
-   pickContact(){onContact('Ana López & <Test>')},
+   pickContact(withPhone){
+    if(window.cancelPick)return;
+    const numbers=['+34 600 000 001','+34 600 000 002'];
+    onContact('Ana López & <Test>',withPhone?numbers[1]:null);
+   },
    prepare(data){window.pdfPayload=data;return 'example-id'},
    deliver(...args){window.actions.push(args)}
   };
@@ -85,9 +89,18 @@ const path = require('node:path');
  });
  await click('addClient');
  await fill('email','ana@example.com');
+ await fill('phone','123');
+ await click('pickName');
+ assert.equal(await p.inputValue('[data-key="phone"]'),'123');
  await click('pickContact');
+ assert.equal(await p.inputValue('[data-key="phone"]'),'+34 600 000 002');
+ assert.equal(await p.inputValue('[data-key="email"]'),'ana@example.com');
+ await p.evaluate(()=>{window.cancelPick=true});
+ await click('pickContact');
+ assert.equal(await p.inputValue('[data-key="phone"]'),'+34 600 000 002');
  assert.equal(await p.inputValue('[data-key="name"]'),'Ana López & <Test>');
  await click('save');
+ assert.equal(await p.evaluate(()=>restore().clients[0].phone),'+34 600 000 002');
  await click('export');
  await p.waitForFunction(()=>document.querySelector('#paper img')?.naturalWidth>0);
  assert.equal(await p.innerText('#position'),'1 / 2');
