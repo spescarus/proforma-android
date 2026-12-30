@@ -1,5 +1,7 @@
 # proforma-android
 
+[Version history and downloads · Historial de versiones y descargas](CHANGELOG.md)
+
 Offline EUR quotes for Android 8.0 and newer with an up-to-date Android System WebView. The language switch changes the interface and PDF labels between Spanish and English. Descriptions stay in the language you type.
 
 ## Crear una oferta
