@@ -20,7 +20,15 @@ Amounts use integer hundredths and round each line half up to euro cents. Quanti
 
 ## Data
 
-The app requests neither Internet nor address book permission. Android grants temporary access to the chosen contact. Preview creates a private cached PDF. Only the selected receiving app gets temporary read access when sharing. The app removes cached PDFs older than 24 hours on the next launch. Drafts autosave in WebView local storage. Saving to history or initiating PDF export stores a snapshot with contact details. Changes create a new version on the next save. Deleting a client does not erase existing snapshots. Local storage is limited and clearing app data or uninstalling removes it. Keep exported PDFs separately. Your Android document provider controls storage of exported files.
+The app uses Internet access for updates and requests no address book permission. Android grants temporary access to the chosen contact. Preview creates a private cached PDF. Only the selected receiving app gets temporary read access when sharing. The app removes cached PDFs older than 24 hours on the next launch. Drafts autosave in WebView local storage. Saving to history or initiating PDF export stores a snapshot with contact details. Changes create a new version on the next save. Deleting a client does not erase existing snapshots. Local storage is limited and clearing app data or uninstalling removes it. Keep exported PDFs separately. Your Android document provider controls storage of exported files.
+
+## Actualizaciones · Updates
+
+Instala la versión 1.3 sobre la anterior sin desinstalarla. En **Mi perfil → Actualizaciones**, puedes activar o desactivar las comprobaciones automáticas y pulsar **Buscar actualizaciones**. Revisa las novedades y pulsa **Descargar**. Si Android lo pide, permite la instalación desde Proforma, vuelve a la aplicación y confirma la actualización.
+
+Install 1.3 over the existing app. Uninstalling clears saved data. **My profile → Updates** includes a manual check and an automatic check toggle. With automatic checks on, opening or resuming Proforma checks GitHub after six hours since the last successful check. Failed checks can retry after 15 minutes. There is no background polling. Tap **Download** to accept a newer version and confirm installation in Android. If Android asks, allow installs from Proforma and return to the app.
+
+The native updater fetches the public release.json on main, then downloads the APK from the pinned downloads commit after approval. No GitHub account is needed. GitHub receives normal network request information. Contact details and quotes stay local unless you export or share them. The WebView still blocks network loads. The installer receives a read-only URI after the checksum, package, higher version code, version name and signing certificate match. Compatible updates must use the original signing key. Never commit that key.
 
 ## Build and verify
 
@@ -30,12 +38,21 @@ The Android Activity serves packaged assets in WebView and handles image selecti
 
 For an optional Linux UI smoke test install Poppler (pdftoppm), then run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs`. Alternatively set CHROMIUM to the system Chromium executable. Check the PDFs in /tmp for the 3,400 + 8,176 example and carried totals. The test uses a simulated Android bridge and renders actual PDF data with Poppler. On a device test the contact picker (choose the second of two numbers, cancel, and try name only), the Android renderer, export and PDF attachment handling in each destination app.
 
+To test the update feed logic with a JDK, run these commands from the repository root.
+
+```sh
+javac -d build/tests app/src/main/java/es/proforma/local/UpdateFeed.java tests/UpdateFeedTest.java
+java -cp build/tests es.proforma.local.UpdateFeedTest
+```
+
+On an Android device check the manual and automatic paths, offline startup, declining a download, denying install permission, and installing a newer signed APK while keeping client data.
+
 ## Publish an Android test release
 
 [GitHub Releases](https://github.com/spescarus/proforma-android/releases) lists published versions. The workflow publishes signed files from Git without access to the signing key.
 
 1. Add the bilingual entry to CHANGELOG.md, including the full source commit link. Push the signed APK and its single-file ZIP to `downloads-vX.Y`, following the 1.2 naming convention.
-2. Update `release.json` on main with the version and full source and download commit IDs. With a full clone, Android SDK build tools and ANDROID_HOME set, run `python3 scripts/release.py` to check the files locally.
-3. Pushing that file or the release workflow to main runs **Publish Android test release**. You can also run it from Actions on main. The job checks the test signing certificate, package, version and ZIP, then uploads both assets to a draft. It verifies GitHub's file digests before publishing the prerelease. Reruns check existing assets without replacing them.
+2. Update `release.json` with the version, increasing versionCode, full source and download commit IDs, APK SHA-256 and English and Spanish notes. Fetch the download branch before testing. With a full clone, Android SDK build tools and ANDROID_HOME set, run `python3 scripts/release.py` to check the files locally.
+3. Pushing release.json to main immediately offers the update to installed clients independently of Actions. Pushing that file or the release workflow to main runs **Publish Android test release**. You can also run it from Actions on main. The job checks the test signing certificate, package, version and ZIP, then uploads both assets to a draft. It verifies GitHub's file digests before publishing the prerelease. Reruns check existing assets without replacing them.
 
 The version tag points to the app source commit. If an upload stops, check the draft and rerun the job to resume missing uploads. A mismatched file or draft requires manual review.

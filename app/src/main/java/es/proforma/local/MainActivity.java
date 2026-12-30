@@ -20,6 +20,7 @@ import java.io.*;
 
 public class MainActivity extends Activity {
     private WebView web;
+    private AppUpdates updates;
     private ValueCallback<Uri[]> picker;
     private static final int EXPORT = 1, LOGO = 2, CONTACT = 3, PHONE = 4;
     private String savingId;
@@ -28,6 +29,7 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         QuoteProvider.clean(this);
         if (state != null) savingId = state.getString("savingId");
+        updates = new AppUpdates(this);
         web = new WebView(this);
         setContentView(web);
         if (android.os.Build.VERSION.SDK_INT >= 35) {
@@ -95,7 +97,28 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("onNativeError(" + JSONObject.quote(action) + ")", null);
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        updates.foreground(true);
+        web.evaluateJavascript("if (typeof checkForUpdates === 'function') checkForUpdates(false)", null);
+    }
+
+    @Override protected void onPause() {
+        updates.foreground(false);
+        super.onPause();
+    }
+
+    @Override protected void onDestroy() {
+        updates.close();
+        super.onDestroy();
+    }
+
     private class PdfBridge {
+        @JavascriptInterface public String appVersion() { return updates.version(); }
+        @JavascriptInterface public void checkUpdates(boolean manual, boolean es) {
+            runOnUiThread(() -> updates.check(manual, es));
+        }
+
         @JavascriptInterface public void pickContact(boolean withPhone) {
             runOnUiThread(() -> {
                 try {
@@ -204,6 +227,7 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
+        if (request == AppUpdates.SETTINGS) updates.settingsReturned();
         if ((request == CONTACT || request == PHONE) && uri != null) {
             importContact(uri, request == PHONE);
         }

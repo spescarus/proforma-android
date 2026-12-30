@@ -57,6 +57,11 @@ def prepare(folder):
             "Wrong package or APK version")
     assets = [apk, archive]
     digests = {f.name: "sha256:" + hashlib.sha256(f.read_bytes()).hexdigest() for f in assets}
+    require(str(spec["versionCode"]).isdigit() and f"versionCode='{spec['versionCode']}'" in package,
+            "Update versionCode differs from the APK")
+    require("sha256:" + spec["sha256"] == digests[apk.name], "Update checksum mismatch")
+    require(all(spec["notes"][lang].strip() for lang in ("en", "es")), "Missing update notes")
+    require(len(Path("release.json").read_bytes()) <= 32768, "Update feed too large")
     print(package, digests, flush=True)
     return "v" + version, source, body, assets, digests
 
@@ -67,7 +72,8 @@ def publish(tag, source, body, assets, digests):
     def api(path, *args):
         return json.loads(run("gh", "api", base + path, *args))
 
-    require(api("")["private"], "Expected a private repository")
+    require(repo == "spescarus/proforma-android" and not api("")["private"],
+            "Expected the public Proforma repository")
     releases = json.loads(run("gh", "api", "--paginate", "--slurp", base + "/releases?per_page=100"))
     release = next((r for page in releases for r in page if r["tag_name"] == tag), None)
     if release is None:

@@ -68,3 +68,6 @@ button:disabled{color:#7d8da2;opacity:.7}
  .pager{align-self:center}
 }
 .viewing [role=status]{bottom:175px}
+
+.auto{display:flex;align-items:center;gap:10px;font-size:15px;min-height:44px;color:var(--ink)}
+.auto input{width:21px;height:21px;min-height:0;margin:0;accent-color:var(--blue)}

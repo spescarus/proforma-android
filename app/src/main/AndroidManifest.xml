@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <queries>
         <intent>
             <action android:name="android.intent.action.SENDTO"/>
@@ -7,9 +9,11 @@
         <package android:name="com.whatsapp"/>
         <package android:name="com.whatsapp.w4b"/>
     </queries>
-    <application android:allowBackup="false" android:label="Proforma" android:icon="@drawable/icon"
+    <application android:usesCleartextTraffic="false" android:allowBackup="false" android:label="Proforma" android:icon="@drawable/icon"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <provider android:name=".QuoteProvider" android:authorities="es.proforma.local.quotes"
+            android:exported="false" android:grantUriPermissions="true"/>
+        <provider android:name=".UpdateProvider" android:authorities="es.proforma.local.updates"
             android:exported="false" android:grantUriPermissions="true"/>
         <activity android:name=".MainActivity" android:exported="true"
             android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize"

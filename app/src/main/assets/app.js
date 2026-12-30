@@ -117,6 +117,21 @@ function editor(){
  ${btn('archive',t('Guardar en historial','Save to history'),'soft')}
  </section>`;
 }
+function checkForUpdates(manual){
+ if(window.Android?.checkUpdates && (manual || db.autoUpdates!==false)){
+  Android.checkUpdates(manual,db.es);
+ }
+}
+function updateSettings(){
+ if(!window.Android?.appVersion)return '';
+ return `<section class="updates"><div class="split">
+ <h2>${t('Actualizaciones','Updates')}</h2><small>Proforma ${escapeHtml(Android.appVersion())}</small></div>
+ <label class="auto"><input type="checkbox" id="automatic" ${db.autoUpdates!==false?'checked':''}>
+ ${t('Buscar al abrir la aplicación','Check when opening the app')}</label>
+ <p>${t('Consulta GitHub al abrir la aplicación, cada 6 horas si hay conexión. Tú decides si descargas e instalas la actualización.',
+ 'Checks GitHub on launch, up to once every 6 hours when online. You choose whether to download and install.')}</p>
+ ${btn('updateNow',t('Buscar actualizaciones','Check for updates'),'soft')}</section>`;
+}
 function contactForm(){
  const c=editing, own=page==='user';
  return `<h1>${own?tabs().user:t('Ficha del cliente','Client details')}</h1><section>
@@ -136,7 +151,7 @@ function contactForm(){
  ${btn('save',t('Guardar','Save'),'primary')}
  ${btn('cancel',t('Cancelar','Cancel'),'soft')}
  ${!own&&c.id?btn('delete',t('Eliminar cliente','Delete client'),'danger'):''}
- <p>${t('Los datos se guardan en este dispositivo.','Data is stored on this device.')}</p></section>`;
+ <p>${t('Los datos se guardan en este dispositivo.','Data is stored on this device.')}</p></section>${own?updateSettings():''}`;
 }
 function list(){
  const clients=page==='users',arr=clients?db.clients:db.history;
@@ -275,6 +290,11 @@ document.addEventListener('input',e=>{
  persist();
 });
 document.addEventListener('change',async e=>{
+ if(e.target.id==='automatic'){
+  db.autoUpdates=e.target.checked;
+  persist();
+  return;
+ }
  if(e.target.type!=='file'||!e.target.files[0])return;
  const target=editing;
  try{
@@ -312,6 +332,7 @@ document.addEventListener('click',e=>{
  if(action in tabs()){if(page!==action||action==='clock')navigate(action);return}
  const history=db.history[index];
  switch(action){
+ case 'updateNow':checkForUpdates(true);break;
  case 'lang':db.es=!db.es;persist();render();break;
  case 'addClient':case 'edit':
   origin=page;
@@ -369,3 +390,4 @@ document.addEventListener('click',e=>{
  }
 });
 render();
+checkForUpdates(false);

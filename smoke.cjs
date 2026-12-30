@@ -121,6 +121,23 @@ const path = require('node:path');
  assert.equal(await p.innerText('#pdfTitle'),'Vista previa');
  assert(await p.evaluate(()=>goBack()));
  assert(await p.isHidden('#preview'));
+ await p.evaluate(()=>{
+  window.checks=[];
+  Android.appVersion=()=>'1.3';
+  Android.checkUpdates=(manual,es)=>window.checks.push([manual,es]);
+  checkForUpdates(false);
+ });
+ await click('user');
+ assert.match(await p.innerText('.updates'),/Proforma 1.3/);
+ await p.uncheck('#automatic');
+ assert.equal(await p.evaluate(()=>restore().autoUpdates),false);
+ await p.evaluate(()=>checkForUpdates(false));
+ await click('updateNow');
+ await click('lang');
+ assert.equal(await p.isChecked('#automatic'),false);
+ await p.check('#automatic');
+ await p.evaluate(()=>checkForUpdates(false));
+ assert.deepEqual(await p.evaluate(()=>window.checks),[[false,true],[true,true],[false,false]]);
  console.log('OK');
  }finally{await browser.close()}
 })();
