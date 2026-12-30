@@ -1,6 +1,16 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.SENDTO"/>
+            <data android:scheme="mailto"/>
+        </intent>
+        <package android:name="com.whatsapp"/>
+        <package android:name="com.whatsapp.w4b"/>
+    </queries>
     <application android:allowBackup="false" android:label="Proforma" android:icon="@drawable/icon"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <provider android:name=".QuoteProvider" android:authorities="es.proforma.local.quotes"
+            android:exported="false" android:grantUriPermissions="true"/>
         <activity android:name=".MainActivity" android:exported="true"
             android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize"
             android:windowSoftInputMode="adjustResize">

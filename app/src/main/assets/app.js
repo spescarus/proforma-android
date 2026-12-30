@@ -113,7 +113,7 @@ function editor(){
  <p>${terms()}</p>
  <div class="split"><h2>${t('Base imponible','Net total')}</h2><b id="net">${money(total())}</b></div>
  ${!db.profile.name?btn('user',t('Completar mi perfil','Complete my profile'),'soft','user'):''}
- ${btn('export',t('Guardar PDF','Save PDF'),'primary','download')}
+ ${pdfButton('export')}
  ${btn('archive',t('Guardar en historial','Save to history'),'soft')}
  </section>`;
 }
@@ -123,6 +123,7 @@ function contactForm(){
  ${own?`${c.logo?`<img src="${c.logo}" alt="Logo">${btn('clearLogo',t('Quitar logo','Remove logo'),'danger')}`:''}
  <label class="file">${t('Elegir logotipo','Choose logo')}<input type="file" accept="image/*"></label>`:
  field('code',t('Código de cliente','Client code'),c.code,'text',16)}
+ ${!own&&window.Android?btn('pickContact',t('Elegir de contactos','Choose from contacts'),'soft','users'):''}
  ${field('name',t('Nombre o empresa *','Name or company *'),c.name,'text',65)}
  ${field('tax',t('NIF / CIF','Tax ID'),c.tax,'text',30)}
  ${field('address',t('Dirección, código postal y ciudad','Address, postcode and city'),c.address,'area',140)}
@@ -159,16 +160,96 @@ function snapshot(){
  if(!persist()){db.history=previous;return}
  return record;
 }
+let preview=null;
+function onContact(name){
+ if(page!=='contact')return;
+ editing.name=Array.from(name.trim()).slice(0,65).join('');
+ $('[data-key="name"]').value=editing.name;
+}
+function onNativeError(action){
+ const messages={
+  contact:t('No se pudo leer el contacto. Escribe el nombre.','Could not read the contact. Enter the name manually.'),
+  whatsapp:t('WhatsApp no disponible. Prueba «Compartir».','WhatsApp unavailable. Try Share.'),
+  email:t('No se encontró una app de correo. Prueba «Compartir».','No email app found. Try Share.'),
+  share:t('No se puede compartir. Guarda el PDF.','Cannot share. Save the PDF instead.'),
+  missing:t('Vuelve a generar el PDF.','Generate the PDF again.'),
+  save:t('No se pudo guardar el PDF.','Could not save PDF.')
+ };
+ notify(messages[action]||messages.missing);
+}
+function showPage(){
+ const area=$('#paper');
+ area.scrollTo(0,0);
+ const index=preview.index;
+ $('#position').textContent=(index+1)+' / '+preview.pages;
+ $('[data-action="prev"]').disabled=index===0;
+ $('[data-action="next"]').disabled=index+1===preview.pages;
+ const img=new Image();
+ img.alt=t('Página ','Page ')+(index+1);
+ img.onerror=()=>{img.alt=t('No se puede mostrar esta página. Puedes guardar el PDF.','Cannot display this page. You can still save the PDF.')};
+ img.src='/preview/'+preview.id+'/'+index;
+ area.replaceChildren(img);
+}
+function openPreview(record,doc,filename){
+ clearTimeout(timer);
+ $('[role=status]').hidden=true;
+ const id=Android.prepare(doc.output('datauristring').split(',')[1]);
+ if(!id){onNativeError('missing');return}
+ preview={id,filename,pages:doc.getNumberOfPages(),index:0,email:(record.customer.email||'').trim()};
+ const dialog=$('#preview');
+ dialog.innerHTML=`
+ <div class="split">
+  ${btn('closePreview',t('‹ Volver','‹ Back'))}
+  <h2 id="pdfTitle">${t('Vista previa','PDF preview')}</h2>
+  ${btn('zoom',t('Ampliar','Zoom'))}
+ </div>
+ <div id="paper"></div>
+ <div class="pager">
+  ${btn('prev',t('Anterior','Previous'))}<b id="position" aria-live="polite"></b>${btn('next',t('Siguiente','Next'))}
+ </div>
+ <div class="row">${btn('saveFile',t('Guardar PDF','Save PDF'),'primary','download')}${btn('share',t('Compartir','Share'),'primary')}</div>
+ <div class="row">${btn('whatsapp','WhatsApp','soft')}${btn('email',t('Correo electrónico','Email'),'soft')}</div>`;
+ document.body.classList.add('viewing');
+ for(const el of document.querySelectorAll('header,main,nav'))el.inert=true;
+ dialog.hidden=false;
+ showPage();
+ $('[data-action="closePreview"]').focus();
+}
+function closePreview(){
+ preview=null;
+ $('#preview').hidden=true;
+ $('#preview').replaceChildren();
+ document.body.classList.remove('viewing');
+ for(const el of document.querySelectorAll('header,main,nav'))el.inert=false;
+}
+function previewAction(action){
+ if(action==='closePreview'){closePreview();return}
+ if(action==='prev'||action==='next'){
+  preview.index=Math.max(0,Math.min(preview.pages-1,preview.index+(action==='next'?1:-1)));
+  showPage();
+ }else if(action==='zoom'){
+  const zoomed=$('#paper').classList.toggle('zoomed');
+  $('[data-action="zoom"]').textContent=zoomed?t('Ajustar','Fit'):t('Ampliar','Zoom');
+ }else if(['saveFile','whatsapp','email','share'].includes(action)){
+  Android.deliver(preview.id,preview.filename,action==='saveFile'?'save':action,
+    action==='email'?preview.email:'',t('Compartir PDF','Share PDF'));
+ }
+}
+function pdfButton(action){
+ return window.Android?btn(action,t('Ver y compartir PDF','View and share PDF'),'primary','doc'):
+  btn(action,t('Guardar PDF','Save PDF'),'primary','download');
+}
 function onExport(ok){notify(ok?t('PDF guardado','PDF saved'):t('Error al guardar el PDF','Could not save PDF'))}
 function download(record){
  if(!record)return;
  try{
   const doc=makePdf(record), filename=t('Oferta-','Quote-')+record.number.replace(/[^\w-]/g,'_')+'.pdf';
-  if(window.Android) Android.save(doc.output('datauristring').split(',')[1],filename);
+  if(window.Android) openPreview(record,doc,filename);
   else doc.save(filename);
  }catch(e){console.error(e);onExport(false)}
 }
 function goBack(){
+ if(preview){closePreview();return true}
  if(page==='doc')return false;
  navigate(page==='contact'?origin:'doc');return true;
 }
@@ -219,6 +300,7 @@ document.addEventListener('click',e=>{
  const button=e.target.closest('button');
  if(!button)return;
  const [action,index]=button.dataset.action.split(':');
+ if(preview){previewAction(action);return}
  if(action in tabs()){if(page!==action||action==='clock')navigate(action);return}
  const history=db.history[index];
  switch(action){
@@ -227,6 +309,7 @@ document.addEventListener('click',e=>{
   origin=page;
   editing=action==='edit'?{...db.clients[index]}:{code:String(Date.now()).slice(-6)};
   navigate('contact');break;
+ case 'pickContact':Android.pickContact();break;
  case 'cancel':goBack();break;
  case 'clearLogo':delete editing.logo;render();break;
  case 'save':
@@ -263,7 +346,7 @@ document.addEventListener('click',e=>{
   $('main').innerHTML=`<h1>${escapeHtml(history.number)}</h1><section><h2>${escapeHtml(history.customer.name)}</h2>
   <p>${history.date} · ${money(history.net)}</p>
   ${history.items.map(i=>`<article>${escapeHtml(i.desc)}<p>${escapeHtml(i.qty)} × ${money(hundredths(i.price))} = ${money(lineTotal(i))}</p></article>`).join('')}
-  ${btn('pdf:'+index,t('Guardar PDF','Save PDF'),'primary','download')}
+  ${pdfButton('pdf:'+index)}
   ${btn('copy:'+index,t('Copiar a nueva oferta','Copy to new quote'),'soft')}
   ${btn('forget:'+index,t('Eliminar del historial','Delete from history'),'danger')}
   ${btn('return',tabs().clock,'soft')}</section>`;

@@ -2,6 +2,14 @@ package es.proforma.local;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.ClipData;
+import android.content.pm.ResolveInfo;
+import android.database.Cursor;
+import android.provider.ContactsContract.Contacts;
+import org.json.JSONObject;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.UUID;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Base64;
@@ -12,10 +20,13 @@ import java.io.*;
 public class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> picker;
-    private static final int EXPORT = 1, LOGO = 2;
+    private static final int EXPORT = 1, LOGO = 2, CONTACT = 3;
+    private String savingId;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        QuoteProvider.clean(this);
+        if (state != null) savingId = state.getString("savingId");
         web = new WebView(this);
         setContentView(web);
         if (android.os.Build.VERSION.SDK_INT >= 35) {
@@ -35,6 +46,16 @@ public class MainActivity extends Activity {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req) {
                 Uri uri = req.getUrl();
                 String path = uri.getPath();
+                if ("https".equals(uri.getScheme()) && "appassets.androidplatform.net".equals(uri.getHost())
+                        && path != null && path.matches("/preview/[0-9a-f-]{36}/[0-9]{1,6}")) {
+                    String[] parts = path.split("/");
+                    try {
+                        return QuotePreview.render(QuoteProvider.file(MainActivity.this, parts[2]),
+                            Integer.parseInt(parts[3]));
+                    } catch (IOException | RuntimeException ignored) {
+                        return new WebResourceResponse("text/plain", "UTF-8", null);
+                    }
+                }
                 if ("https".equals(uri.getScheme()) && "appassets.androidplatform.net".equals(uri.getHost())
                         && path != null && path.matches("/[a-z.]+[.](js|css|html)")) {
                     String mime = path.endsWith(".js") ? "application/javascript"
@@ -64,20 +85,103 @@ public class MainActivity extends Activity {
         web.loadUrl("https://appassets.androidplatform.net/index.html");
     }
 
-    private File pending() { return new File(getCacheDir(), "quote.pdf"); }
+    @Override protected void onSaveInstanceState(Bundle state) {
+        state.putString("savingId", savingId);
+        super.onSaveInstanceState(state);
+    }
+
+    private void fail(String action) {
+        web.evaluateJavascript("onNativeError(" + JSONObject.quote(action) + ")", null);
+    }
 
     private class PdfBridge {
-        @JavascriptInterface public void save(String data, String name) {
-            try (OutputStream out = new FileOutputStream(pending())) {
-                out.write(Base64.decode(data, Base64.DEFAULT));
-            } catch (Exception e) {
-                runOnUiThread(() -> report(false));
-                return;
-            }
-            runOnUiThread(() -> startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
-                .addCategory(Intent.CATEGORY_OPENABLE).setType("application/pdf")
-                .putExtra(Intent.EXTRA_TITLE, name), EXPORT));
+        @JavascriptInterface public void pickContact() {
+            runOnUiThread(() -> {
+                try {
+                    startActivityForResult(new Intent(Intent.ACTION_PICK, Contacts.CONTENT_URI), CONTACT);
+                } catch (RuntimeException e) { fail("contact"); }
+            });
         }
+
+        @JavascriptInterface public String prepare(String data) {
+            String id = UUID.randomUUID().toString();
+            File file = QuoteProvider.file(MainActivity.this, id);
+            try (OutputStream out = new FileOutputStream(file)) {
+                out.write(Base64.decode(data, Base64.DEFAULT));
+                return id;
+            } catch (Exception e) {
+                file.delete();
+                return "";
+            }
+        }
+
+        @JavascriptInterface public void deliver(String id, String name, String mode, String email, String title) {
+            runOnUiThread(() -> {
+                try {
+                    if (!name.matches("[a-zA-Z0-9_-]+[.]pdf") || !QuoteProvider.file(MainActivity.this, id).isFile()) {
+                        fail("missing");
+                        return;
+                    }
+                    if ("save".equals(mode)) {
+                        savingId = id;
+                        startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                            .addCategory(Intent.CATEGORY_OPENABLE).setType(QuoteProvider.MIME)
+                            .putExtra(Intent.EXTRA_TITLE, name), EXPORT);
+                    } else {
+                        share(id, name, mode, email, title);
+                    }
+                } catch (RuntimeException e) { fail(mode); }
+            });
+        }
+    }
+
+    private void share(String id, String name, String mode, String email, String title) {
+        Uri uri = new Uri.Builder().scheme("content").authority(QuoteProvider.AUTHORITY)
+            .appendPath(id).appendPath(name).build();
+        Intent send = new Intent(Intent.ACTION_SEND).setType(QuoteProvider.MIME)
+            .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        send.setClipData(ClipData.newUri(getContentResolver(), name, uri));
+        if ("share".equals(mode)) {
+            startActivity(Intent.createChooser(send, title));
+            return;
+        }
+
+        LinkedHashSet<String> packages = new LinkedHashSet<>();
+        if ("whatsapp".equals(mode)) {
+            packages.add("com.whatsapp");
+            packages.add("com.whatsapp.w4b");
+        } else if ("email".equals(mode)) {
+            send.putExtra(Intent.EXTRA_SUBJECT, name.substring(0, name.length() - 4));
+            if (!email.isEmpty()) send.putExtra(Intent.EXTRA_EMAIL, new String[]{email});
+            Intent mail = new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"));
+            for (ResolveInfo app : getPackageManager().queryIntentActivities(mail, 0)) {
+                packages.add(app.activityInfo.packageName);
+            }
+        }
+        ArrayList<Intent> available = new ArrayList<>();
+        for (String pkg : packages) {
+            Intent intent = new Intent(send).setPackage(pkg);
+            if (intent.resolveActivity(getPackageManager()) != null) available.add(intent);
+        }
+        if (available.isEmpty()) { fail(mode); return; }
+        Intent first = available.remove(0);
+        if (available.isEmpty()) startActivity(first);
+        else startActivity(Intent.createChooser(first, title)
+            .putExtra(Intent.EXTRA_INITIAL_INTENTS, available.toArray(new Intent[0])));
+    }
+
+    private void importName(Uri uri) {
+        if (!"content".equals(uri.getScheme())) { fail("contact"); return; }
+        try (Cursor cursor = getContentResolver().query(uri, new String[]{Contacts.DISPLAY_NAME}, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                String name = cursor.getString(0);
+                if (name != null && !name.trim().isEmpty()) {
+                    web.evaluateJavascript("onContact(" + JSONObject.quote(name) + ")", null);
+                    return;
+                }
+            }
+        } catch (RuntimeException ignored) { }
+        fail("contact");
     }
 
     private void report(boolean success) {
@@ -87,14 +191,15 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
+        if (request == CONTACT && uri != null) importName(uri);
         if (request == LOGO && picker != null) {
             picker.onReceiveValue(uri != null && "content".equals(uri.getScheme()) ? new Uri[]{uri} : null);
             picker = null;
         }
         if (request == EXPORT) {
-            if (uri != null) {
+            if (uri != null && savingId != null) {
                 boolean saved = false;
-                try (InputStream in = new FileInputStream(pending());
+                try (InputStream in = new FileInputStream(QuoteProvider.file(this, savingId));
                      OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
                     byte[] buf = new byte[16384];
                     int count;
@@ -103,7 +208,7 @@ public class MainActivity extends Activity {
                 } catch (Exception e) { saved = false; }
                 report(saved);
             }
-            pending().delete();
+            savingId = null;
         }
     }
 

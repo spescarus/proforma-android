@@ -63,6 +63,51 @@ const path = require('node:path');
  await click('save');await p.reload();
  await save('WithLogo');
  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.proforma).logos.length),1);
+ // Exercise Android UI commands with a simulated bridge. Poppler renders
+ // the actual generated PDF for the preview in this Linux-only test.
+ const {execFileSync}=require('node:child_process');
+ const fs=require('node:fs');
+ await p.route('http://localhost/preview/**',async route=>{
+  const page=Number(route.request().url().split('/').pop())+1;
+  const data=await p.evaluate(()=>window.pdfPayload);
+  const png=execFileSync('pdftoppm',['-f',String(page),'-singlefile','-scale-to','1150','-png','-'],
+   {input:Buffer.from(data,'base64'),maxBuffer:5000000});
+  await route.fulfill({contentType:'image/png',body:png});
+ });
+ await p.evaluate(()=>{
+  window.actions=[];
+  window.Android={
+   pickContact(){onContact('Ana López & <Test>')},
+   prepare(data){window.pdfPayload=data;return 'example-id'},
+   deliver(...args){window.actions.push(args)}
+  };
+  render();
+ });
+ await click('addClient');
+ await fill('email','ana@example.com');
+ await click('pickContact');
+ assert.equal(await p.inputValue('[data-key="name"]'),'Ana López & <Test>');
+ await click('save');
+ await click('export');
+ await p.waitForFunction(()=>document.querySelector('#paper img')?.naturalWidth>0);
+ assert.equal(await p.innerText('#position'),'1 / 2');
+ await p.screenshot({path:'/tmp/pdf-view.png'});
+ await click('next');
+ await p.waitForFunction(()=>document.querySelector('#paper img')?.naturalWidth>0);
+ assert.equal(await p.innerText('#position'),'2 / 2');
+ await click('zoom');
+ assert(await p.evaluate(()=>document.querySelector('#paper').scrollWidth>innerWidth));
+ await click('zoom');
+ for(const action of ['saveFile','whatsapp','email','share'])await click(action);
+ const actions=await p.evaluate(()=>window.actions);
+ assert.deepEqual(actions.map(a=>a[2]),['save','whatsapp','email','share']);
+ assert.deepEqual(actions.map(a=>a[3]),['','','ana@example.com','']);
+ assert(actions.every(a=>a[0]==='example-id' && a[1].endsWith('.pdf')));
+ await click('closePreview');await click('lang');
+ await click('clock');await click('open:0');await click('pdf:0');
+ assert.equal(await p.innerText('#pdfTitle'),'Vista previa');
+ assert(await p.evaluate(()=>goBack()));
+ assert(await p.isHidden('#preview'));
  console.log('OK');
  }finally{await browser.close()}
 })();
