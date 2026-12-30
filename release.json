@@ -1,5 +1,11 @@
 {
-  "version": "1.2",
-  "source": "712c96876b52d5497ddedd2b6ef9b5865e302faf",
-  "downloads": "c7b9b947213f320e6e27ae5c9a4376ee22e9e1e0"
+  "version": "1.3",
+  "versionCode": 4,
+  "source": "036f74cea174d41779e6dca88855e9b968838263",
+  "downloads": "a9a128994bcc0047a0e48a3aca683f5e7fdd6a37",
+  "sha256": "919341dcb2468fb72a255d069ac749b2f07093766b6d23887a69665084c51a22",
+  "notes": {
+    "en": "Check for updates automatically or from My profile. Review the changes, download a verified APK and confirm installation in Android.",
+    "es": "Busca actualizaciones automáticamente o desde Mi perfil. Revisa las novedades, descarga el APK verificado y confirma la instalación en Android."
+  }
 }

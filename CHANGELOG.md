@@ -4,6 +4,20 @@ These are Android test builds. Each ZIP contains the corresponding APK.
 
 Estas versiones de prueba son para Android. Cada ZIP contiene el APK correspondiente.
 
+## 1.3 · 2026-12-30
+
+[Source · Código](https://github.com/spescarus/proforma-android/tree/036f74cea174d41779e6dca88855e9b968838263) · [APK](https://raw.githubusercontent.com/spescarus/proforma-android/a9a128994bcc0047a0e48a3aca683f5e7fdd6a37/Proforma-1.3.apk) · [ZIP](https://raw.githubusercontent.com/spescarus/proforma-android/a9a128994bcc0047a0e48a3aca683f5e7fdd6a37/Proforma-Android-1.3.zip)
+
+**English**
+- Install 1.3 over your current version once. Future updates appear when you open Proforma, without signing in to GitHub.
+- Read the changes before downloading. Proforma checks the APK and Android asks you to confirm installation.
+- Use **My profile → Updates** to check manually or turn automatic checks off. Quotes and client information stay on your device.
+
+**Español**
+- Instala la versión 1.3 sobre la actual una sola vez. Las próximas actualizaciones aparecerán al abrir Proforma, sin iniciar sesión en GitHub.
+- Lee las novedades antes de descargar. Proforma verifica el APK y Android pide confirmación para instalarlo.
+- En **Mi perfil → Actualizaciones**, puedes buscar actualizaciones o desactivar las comprobaciones automáticas. Los presupuestos y los datos de clientes permanecen en el dispositivo.
+
 ## 1.2 · 2026-12-30
 
 [Source · Código](https://github.com/spescarus/proforma-android/tree/712c96876b52d5497ddedd2b6ef9b5865e302faf) · [APK](https://github.com/spescarus/proforma-android/raw/refs/heads/downloads-v1.2/Proforma-1.2.apk) · [ZIP](https://github.com/spescarus/proforma-android/raw/refs/heads/downloads-v1.2/Proforma-Android-1.2.zip)
