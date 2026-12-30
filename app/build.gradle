@@ -1,0 +1,13 @@
+plugins { id 'com.android.application' version '8.7.3' }
+
+android {
+    namespace 'es.proforma.local'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'es.proforma.local'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+}
