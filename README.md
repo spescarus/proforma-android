@@ -29,3 +29,13 @@ Open this directory in Android Studio with JDK 17, Android SDK 35 and Gradle 8.9
 The Android Activity serves packaged assets in WebView and handles image selection and PDF export through the Android system picker. The interface and calculation logic live in `app/src/main/assets/app.js` and PDF rendering in `pdf.js`. Bundled jsPDF 4.2.1 and Liberation Sans licenses are included.
 
 For an optional Linux UI smoke test install Poppler (pdftoppm), then run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs`. Alternatively set CHROMIUM to the system Chromium executable. Check the PDFs in /tmp for the 3,400 + 8,176 example and carried totals. The test uses a simulated Android bridge and renders actual PDF data with Poppler. On a device test the contact picker (choose the second of two numbers, cancel, and try name only), the Android renderer, export and PDF attachment handling in each destination app.
+
+## Publish an Android test release
+
+[GitHub Releases](https://github.com/spescarus/proforma-android/releases) lists published versions. The workflow publishes signed files from Git without access to the signing key.
+
+1. Add the bilingual entry to CHANGELOG.md, including the full source commit link. Push the signed APK and its single-file ZIP to `downloads-vX.Y`, following the 1.2 naming convention.
+2. Update `release.json` on main with the version and full source and download commit IDs. With a full clone, Android SDK build tools and ANDROID_HOME set, run `python3 scripts/release.py` to check the files locally.
+3. Pushing that file or the release workflow to main runs **Publish Android test release**. You can also run it from Actions on main. The job checks the test signing certificate, package, version and ZIP, then uploads both assets to a draft. It verifies GitHub's file digests before publishing the prerelease. Reruns check existing assets without replacing them.
+
+The version tag points to the app source commit. If an upload stops, check the draft and rerun the job to resume missing uploads. A mismatched file or draft requires manual review.
