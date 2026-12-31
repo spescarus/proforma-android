@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import ssl
 import subprocess
 import tempfile
 import zipfile
@@ -17,6 +18,19 @@ def run(*args):
 def require(condition, message):
     if not condition:
         raise SystemExit(message)
+
+
+def verify_signer(apksigner, apk):
+    # Build Tools 37 changed the human-readable signer label. Use the actual
+    # certificate returned by a successful signature verification instead.
+    output = run(apksigner, "verify", "--print-certs-pem", apk)
+    certs = re.findall(r"^-----BEGIN CERTIFICATE-----$.*?^-----END CERTIFICATE-----$",
+                       output, re.MULTILINE | re.DOTALL)
+    require(len(certs) == 1, f"Expected one APK signer certificate, found {len(certs)}")
+    digest = hashlib.sha256(ssl.PEM_cert_to_DER_cert(certs[0])).hexdigest()
+    fingerprint = "578e45f28129386346b9bc033dca9146eddbae4da33d780f0625b24263bd488a"
+    require(digest == fingerprint, f"Unexpected APK signer SHA-256: {digest}")
+    print(f"Verified APK signer SHA-256: {digest}", flush=True)
 
 
 def prepare(folder):
@@ -49,9 +63,7 @@ def prepare(folder):
     sdk = Path(os.environ["ANDROID_HOME"]) / "build-tools"
     tools = sorted(p.parent for p in sdk.glob("*/apksigner") if re.fullmatch(r"\d+\.\d+\.\d+", p.parent.name))
     require(tools, "Install Android SDK build tools")
-    signature = run(tools[-1] / "apksigner", "verify", "--print-certs", apk)
-    fingerprint = "578e45f28129386346b9bc033dca9146eddbae4da33d780f0625b24263bd488a"
-    require("Signer #1 certificate SHA-256 digest: " + fingerprint in signature, "Unexpected test signer")
+    verify_signer(tools[-1] / "apksigner", apk)
     package = run(tools[-1] / "aapt", "dump", "badging", apk).splitlines()[0]
     require("name='es.proforma.local'" in package and f"versionName='{version}'" in package,
             "Wrong package or APK version")
